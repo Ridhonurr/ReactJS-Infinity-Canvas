@@ -1,26 +1,33 @@
 import { useEffect, useRef } from "react";
-import {RectangleShape} from "../models/shape";
+import { RectangleShape } from "../models/shape";
 
 const Canvas = ({setCoordinate, ...props}) => {
     const canvasRef = useRef(null);
     const camera = useRef({ x: 0, y: 0, zoom: 1 });
     const isPanning = useRef(false);
     const start = useRef({ x: 0, y: 0 });
-    const isDragKotak = useRef(false);
-    const pool = useRef([]);
-    
-    const objectKotak = new RectangleShape();
-    objectKotak.set({width: 100, height: 400, x: 1000, y: 230})
-    
-    const kotak = useRef(objectKotak.get());
+    const startPos = useRef({x: 0, y:0});
+    const pool = useRef([
+        { id: "A", shape: new RectangleShape({ color: "#000",width: 100, height: 80, x: 200, y: 150 }), isDragging: false },
+        { id: "B", shape: new RectangleShape({ color: "#a0f277",width: 120, height: 100, x: 400, y: 250 }), isDragging: false },
+        { id: "C", shape: new RectangleShape({ color: "#afc231",width: 900, height: 60, x: 700, y: 300 }), isDragging: false },
+    ]);
 
-    const renderKotak = (ctx, x, y) => {
-        kotak.current.position.x = x;
-        kotak.current.position.y = y;
-        ctx.fillRect(kotak.current.position.x + camera.current.x, kotak.current.position.y + camera.current.y, kotak.current.width, kotak.current.height);
-    }
-    const startPos = useRef({x: 0,y:0});
-    const newPos = useRef({x: 100, y: 100});
+    const renderKotak = (ctx, x, y, w, h, name, color) => {
+        ctx.save();
+        ctx.translate(x + camera.current.x, y + camera.current.y);
+        ctx.scale(camera.current.zoom, camera.current.zoom);
+
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, w, h);
+        
+        ctx.fillStyle = "#fff";
+        ctx.font = "14px sans-serif";
+        ctx.fillText(name, 10, 20);
+
+        ctx.restore();
+        };
+
     
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -30,32 +37,21 @@ const Canvas = ({setCoordinate, ...props}) => {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
         
-        const draw = () => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            drawGrid(ctx);
-            /**kotak akan seolah olah berjalan ketika kotak.x - camera.x */
-            renderKotak(ctx, newPos.current.x,newPos.current.y);
-            requestAnimationFrame(draw);
-        };
         
-        const drawGrid = (context) => {
-            const gridSize = 64 * camera.current.zoom;
-            const offsetX = (-camera.current.x * camera.current.zoom) % gridSize;
-            const offsetY = (-camera.current.y * camera.current.zoom) % gridSize;
+        const draw = () => {
+            ctx.save();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.translate(canvas.width / 2, canvas.height / 2);   // pindahkan pusat ke tengah layar
+            ctx.scale(camera.current.zoom, camera.current.zoom);  // skala tampilan (zoom)
+            ctx.translate(-camera.current.x, -camera.current.y);  // geser kamera ke posisi (x,y)
             
-            context.beginPath();
-            context.strokeStyle = "#111111";
-            context.lineWidth = 0.5;
-            
-            for (let x = -offsetX; x < canvas.width; x += gridSize) {
-                context.moveTo(x, 0);
-                context.lineTo(x, canvas.height);
-            }
-            for (let y = -offsetY; y < canvas.height; y += gridSize) {
-                context.moveTo(0, y);
-                context.lineTo(canvas.width, y);
-            }
-            context.stroke();
+            pool.current.forEach(obj => {
+                const { color, position, width, height } = obj.shape.get();
+                renderKotak(ctx, position.x, position.y, width, height, obj.id, color);
+            });
+            ctx.restore();
+            requestAnimationFrame(draw);
         };
         
         
@@ -63,52 +59,69 @@ const Canvas = ({setCoordinate, ...props}) => {
         const handleMouseDown = (e) => {
             const mouseX = e.clientX - camera.current.x;
             const mouseY = e.clientY - camera.current.y;
-
-            if (
-                mouseX > kotak.current.position.x &&
-                mouseX < kotak.current.position.x + kotak.current.width &&
-                mouseY > kotak.current.position.y &&
-                mouseY < kotak.current.position.y + kotak.current.height
-            ) {
-                isDragKotak.current = true;
-                startPos.current = {
-                    x: e.clientX - kotak.current.position.x,
-                    y: e.clientY - kotak.current.position.y
+            
+            let selected = null;
+            for (let obj of pool.current) {
+                const { position, width, height } = obj.shape.get();
+                if (
+                mouseX > position.x &&
+                mouseX < position.x + width &&
+                mouseY > position.y &&
+                mouseY < position.y + height
+                ) {
+                selected = obj;
+                break;
                 }
-                return;
             }
-            else {
+
+            if (selected) {
+                selected.isDragging = true;
+                startPos.current = {
+                x: e.clientX - selected.shape.get().position.x,
+                y: e.clientY - selected.shape.get().position.y
+                };
+            } else {
                 isPanning.current = true;
                 start.current.x = e.clientX - camera.current.x;
                 start.current.y = e.clientY - camera.current.y;
-                setCoordinate({x: start.current.x.toFixed(0), y: start.current.y.toFixed(0)});
             }
         };
+
 
         const handleMouseUp = () => {
             isPanning.current = false;
-            isDragKotak.current = false;
+            pool.current.forEach(obj => obj.isDragging = false);
         };
+
 
         const handleMouseMove = (e) => {
-            canvas.style.cursor = isDragKotak.current ? "grabbing" : isPanning.current ? "move" : "default";
-
-            if (isDragKotak.current) {
-                newPos.current.x = e.clientX - startPos.current.x;
-                newPos.current.y = e.clientY - startPos.current.y;
+            const active = pool.current.find(obj => obj.isDragging);
+            if (active) {
+                const shape = active.shape.get();
+                shape.position.x = e.clientX - startPos.current.x;
+                shape.position.y = e.clientY - startPos.current.y;
                 return;
             }
-            if (isPanning.current){
-                camera.current.x = e.clientX - start.current.x;
-                camera.current.y = e.clientY - start.current.y;
-                
+
+            if (isPanning.current) {
+                camera.current.x = start.current.x - (e.clientX - dragStart.current.x) / camera.current.zoom;
+                camera.current.y = start.current.y - (e.clientY - dragStart.current.y) / camera.current.zoom;
             }
         };
+
+        const handleWheel = (e) => {
+            e.preventDefault();
+            const zoomIntensity = 0.1;
+            const direction = e.deltaY > 0 ? -1 : 1;
+            camera.current.zoom *= 1 + direction * zoomIntensity;
+            camera.current.zoom = Math.min(Math.max(camera.current.zoom, 0.2), 5);
+        }
 
         // Attach events to canvas
         canvas.addEventListener("mousedown", handleMouseDown);
         canvas.addEventListener("mouseup", handleMouseUp);
         canvas.addEventListener("mousemove", handleMouseMove);
+        canvas.addEventListener("wheel",handleWheel);
 
         // Start rendering
         draw();
@@ -118,6 +131,7 @@ const Canvas = ({setCoordinate, ...props}) => {
             canvas.removeEventListener("mousedown", handleMouseDown);
             canvas.removeEventListener("mouseup", handleMouseUp);
             canvas.removeEventListener("mousemove", handleMouseMove);
+            canvas.removeEventListener("wheel",handleWheel);
         };
     }, [setCoordinate]);
 

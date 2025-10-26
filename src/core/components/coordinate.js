@@ -9,7 +9,7 @@ const Coordinate = ({coordinate}) => {
         }
     })
     return (
-        <div className='absolute flex items-center w-32 h-8 rounded-xl p-2 text-gray-950 translate-x-2 translate-y-2 top-0 bg-white z-10' id='coordinate'>
+        <div className='absolute flex items-center h-8 rounded-lg py-2 px-8 text-gray-950 top-2 start-2 bg-white z-10' id='coordinate'>
         </div>
     )
 }

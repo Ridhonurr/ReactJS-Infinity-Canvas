@@ -1,12 +1,9 @@
 class RectangleShape {
-        constructor(){
-            this.color = "red";
-            this.width = 100;
-            this.height = 100;
-            this.position = {
-                x: 0,
-                y: 0
-            };
+        constructor({color, width, height, x, y}){
+            this.color = color;
+            this.width = width;
+            this.height = height;
+            this.position = {x, y};
         }
 
         get() {
